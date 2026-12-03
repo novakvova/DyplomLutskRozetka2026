@@ -4,6 +4,8 @@ import { api, ApiError } from '../api'
 import { useAuth } from '../auth/AuthContext'
 import { buttonClass, ErrorText } from '../components/Field'
 import { SocialLinks, StoreBadges } from '../components/Footer'
+import { HeroCarousel } from '../components/HeroCarousel'
+import type { Slide } from '../components/HeroCarousel'
 import { Icon } from '../components/Icon'
 import type { IconName } from '../components/Icon'
 import { SectionTitle, Spinner } from '../components/Kit'
@@ -55,38 +57,6 @@ function Sidebar({ categories }: { categories: Category[] }) {
         <SocialLinks size={34} gap={4} tone="light" />
       </div>
     </aside>
-  )
-}
-
-function Banner() {
-  return (
-    <section className="relative flex h-[360px] items-center justify-between overflow-hidden rounded-2xl bg-primary px-8 py-10 sm:px-[72px]">
-      <img src="/hopely/banner-waves.svg" alt="" aria-hidden className="pointer-events-none absolute inset-0 h-full w-full object-cover object-bottom" />
-      <div className="relative flex w-[380px] flex-col gap-3">
-        <h1 className="t-display text-on-primary">Чорна п’ятниця<br />вже в Hopely</h1>
-        <p className="t-body-l text-on-primary">Знижки до −50% на техніку та товари для дому</p>
-        <span className="h-2" aria-hidden />
-        <Link to="/catalog?deals=1" className="inline-flex h-12 w-fit items-center rounded-lg bg-surface px-6 py-3 t-button text-primary hover:bg-primary-soft">Дивитися акції</Link>
-      </div>
-      <div className="relative hidden items-center xl:flex">
-        <div className="z-10 flex h-40 w-40 flex-col items-center justify-center rounded-full bg-cream">
-          <span className="t-body-m-medium text-text">до</span>
-          <span className="t-h1 text-text">−50%</span>
-        </div>
-        <div className="-ml-4 flex h-40 w-40 flex-col items-center justify-center gap-1.5 rounded-full bg-dark text-on-primary">
-          <Icon name="truck" size={28} />
-          <span className="text-center t-body-m-semibold">Безкоштовна<br />доставка</span>
-        </div>
-      </div>
-      <button type="button" aria-label="Попередній банер" className="absolute left-4 top-40 grid h-10 w-10 place-items-center rounded-full bg-surface text-text"><Icon name="chevron-left" size={20} /></button>
-      <button type="button" aria-label="Наступний банер" className="absolute right-4 top-40 grid h-10 w-10 place-items-center rounded-full bg-surface text-text"><Icon name="chevron-right" size={20} /></button>
-      <span className="absolute bottom-[22px] left-1/2 flex -translate-x-1/2 gap-1.5" aria-hidden>
-        <span className="h-2 w-6 rounded bg-on-primary" />
-        <span className="h-2 w-2 rounded bg-on-primary" />
-        <span className="h-2 w-2 rounded bg-on-primary" />
-        <span className="h-2 w-2 rounded bg-on-primary" />
-      </span>
-    </section>
   )
 }
 
@@ -183,6 +153,12 @@ export function HomePage() {
   const promo = (deals.length >= 4 ? deals : products).slice(0, 4)
   const rest = products.filter((product) => !promo.includes(product))
   const recommended = rest.slice(0, more ? 10 : 5)
+  const slides: Slide[] = [
+    { title: ['Чорна п’ятниця', 'вже в Hopely'], text: 'Знижки до −50% на техніку та товари для дому', cta: 'Дивитися акції', to: '/catalog?deals=1', badge: { small: 'до', big: '−50%' }, extra: { icon: 'truck', lines: ['Безкоштовна', 'доставка'] } },
+    { title: ['Тиждень', 'ноутбуків'], text: 'Знижки до −30% на ігрові ноутбуки та MacBook', cta: 'Обрати ноутбук', to: categoryHref('Ноутбуки', categories), badge: { small: 'до', big: '−30%' }, extra: { icon: 'laptop', lines: ['Тільки до', '30 листопада'] } },
+    { title: ['Оплата частинами', 'без переплат'], text: 'До 24 платежів на техніку від 3 000 ₴', cta: 'Детальніше', to: '/catalog', badge: { small: 'до', big: '24×' }, extra: { icon: 'card', lines: ['0%', 'переплат'] } },
+    { title: ['Подарунки', 'з турботою'], text: 'Безкоштовне пакування та листівка до 31 грудня', cta: 'Обрати подарунок', to: '/catalog', badge: { small: 'пакування', big: '0 ₴' }, extra: { icon: 'package', lines: ['Листівка', 'в подарунок'] } },
+  ]
   const onLoved = (id: number, next: boolean) => setLoved((ids) => next ? [...ids, id] : ids.filter((item) => item !== id))
 
   return (
@@ -190,7 +166,7 @@ export function HomePage() {
       <div className="mx-auto flex max-w-[1440px] gap-6 px-4 py-6 lg:px-10">
         <Sidebar categories={categories} />
         <div className="flex min-w-0 flex-1 flex-col gap-6">
-          <Banner />
+          <HeroCarousel slides={slides} />
           <SectionTitle title="Акційні пропозиції" action="Усі акції" to="/catalog?deals=1" />
           <ErrorText>{error}</ErrorText>
           <ProductRow products={promo} columns={4} loved={loved} onLoved={onLoved} />
