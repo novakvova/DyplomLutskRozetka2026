@@ -34,17 +34,18 @@ export function ForgotPasswordPage() {
   }
 
   return (
-    <AuthPanel title="Відновлення пароля" alternateTo="/login" alternateLabel="Повернутися до входу">
-      <form className="space-y-3" onSubmit={(event) => void onSubmit(event)}>
+    <AuthPanel title="Відновлення пароля" closeTo="/login">
+      <form className="flex flex-col gap-5" onSubmit={(event) => void onSubmit(event)}>
         <Field label="Електронна пошта" name="email" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
         <ErrorText>{error}</ErrorText>
-        {message ? <p className="text-sm text-stone-700">{message}</p> : null}
+        {message ? <p className="t-body-m text-text-muted">{message}</p> : null}
         {resetUrl ? (
-          <p className="rounded-lg bg-brand-50 p-3 text-sm">
-            Локальний режим. <Link className="text-brand-700" to={resetUrl.replace(/^https?:\/\/[^/]+/, '')}>Відкрити посилання для нового пароля</Link>
+          <p className="rounded-xl bg-primary-soft px-4 py-3 t-body-m text-text">
+            Локальний режим. <Link className="t-body-m-semibold text-primary" to={resetUrl.replace(/^https?:\/\/[^/]+/, '')}>Відкрити посилання для нового пароля</Link>
           </p>
         ) : null}
         <Button type="submit" className="w-full" disabled={busy}>Надіслати посилання</Button>
+        <Link to="/login" className="mx-auto t-body-m-semibold text-primary">Повернутися до входу</Link>
       </form>
     </AuthPanel>
   )

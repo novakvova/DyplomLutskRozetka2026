@@ -52,14 +52,14 @@ export function AdminUsersPage() {
   }
 
   if (loading)
-    return <p className="text-stone-600">Завантаження…</p>
+    return <p className="text-text-muted">Завантаження…</p>
 
   return (
     <div className="space-y-3">
       <ErrorText>{error}</ErrorText>
-      <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
+      <div className="overflow-x-auto rounded-xl border border-border bg-surface">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-stone-200 text-stone-500">
+          <thead className="border-b border-border text-text-muted">
             <tr>
               <th className="px-3 py-2 font-medium">Користувач</th>
               <th className="px-3 py-2 font-medium">Роль</th>
@@ -69,21 +69,21 @@ export function AdminUsersPage() {
           </thead>
           <tbody>
             {users.map((item) => (
-              <tr key={item.id} className="border-b border-stone-100">
+              <tr key={item.id} className="border-b border-border">
                 <td className="px-3 py-2">
                   <p className="font-medium">{item.firstName} {item.lastName}</p>
-                  <p className="text-stone-500">{item.email}{item.phone ? ` · ${item.phone}` : ''}</p>
+                  <p className="text-text-muted">{item.email}{item.phone ? ` · ${item.phone}` : ''}</p>
                 </td>
                 <td className="px-3 py-2">{item.role === 'Admin' ? 'Адміністратор' : 'Покупець'}</td>
                 <td className="px-3 py-2 whitespace-nowrap">{formatDate(item.createdAt)}</td>
                 <td className="px-3 py-2 text-right">
                   {item.id === user?.id ? (
-                    <span className="text-stone-400">Це ви</span>
+                    <span className="text-text-muted">Це ви</span>
                   ) : (
                     <span className="inline-flex flex-wrap justify-end gap-2">
                       <button
                         type="button"
-                        className="text-brand-800 hover:underline disabled:opacity-50"
+                        className="text-primary hover:underline disabled:opacity-50"
                         disabled={pendingId === item.id}
                         onClick={() => void setRole(item, item.role === 'Admin' ? 'Buyer' : 'Admin')}
                       >
@@ -92,7 +92,7 @@ export function AdminUsersPage() {
                       {item.role === 'Admin' ? null : (
                         <button
                           type="button"
-                          className="text-brand-800 hover:underline disabled:opacity-50"
+                          className="text-primary hover:underline disabled:opacity-50"
                           disabled={pendingId === item.id}
                           onClick={() => void setBlocked(item, !item.isBlocked)}
                         >

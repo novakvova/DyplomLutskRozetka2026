@@ -1,42 +1,52 @@
 import { useEffect, useState } from 'react'
 import { GoogleLogin, GoogleOAuthProvider } from '@react-oauth/google'
 import { api } from '../api'
+import { ProviderButton } from './AuthPanel'
+import { Icon } from './Icon'
 
-export function SocialSignIn({ onGoogle }: { onGoogle: (idToken: string) => void | Promise<void> }) {
+// Кнопки «Продовжити через Google / Apple / пошту» з макета входу.
+// Справжня кнопка Google (iframe GIS) лежить прозорим шаром над намальованою, тож вигляд — як у макеті.
+export function SocialSignIn({ onGoogle, onEmail }: { onGoogle: (idToken: string) => void | Promise<void>, onEmail?: () => void }) {
   const [googleClientId, setGoogleClientId] = useState('')
   const [error, setError] = useState('')
 
   useEffect(() => {
     api<{ googleClientId: string }>('/api/auth/providers')
       .then((providers) => setGoogleClientId(providers.googleClientId))
-      .catch(() => setError('Не вдалося дізнатися налаштування входу.'))
+      .catch(() => setGoogleClientId(''))
   }, [])
 
+  const google = <ProviderButton icon={<img src="/hopely/google.svg" alt="" width={20} height={20} />} onClick={googleClientId ? undefined : () => setError('Вхід через Google ще не налаштовано на сервері.')}>Продовжити через Google</ProviderButton>
+
   return (
-    <div className="space-y-3">
+    <>
       {googleClientId ? (
         <GoogleOAuthProvider clientId={googleClientId}>
-          <div className="flex justify-center">
-            <GoogleLogin
-              onSuccess={(response) => {
-                if (response.credential) void Promise.resolve(onGoogle(response.credential)).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : 'Вхід не вдався.'))
-              }}
-              onError={() => setError('Google не підтвердив вхід.')}
-              text="continue_with"
-              shape="rectangular"
-              width="320"
-            />
+          <div className="relative grid">
+            {google}
+            <div className="absolute inset-0 grid place-items-center overflow-hidden opacity-[0.01]">
+              <GoogleLogin
+                onSuccess={(response) => {
+                  if (response.credential)
+                    void Promise.resolve(onGoogle(response.credential)).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : 'Вхід не вдався.'))
+                }}
+                onError={() => setError('Google не підтвердив вхід.')}
+                text="continue_with"
+                width="400"
+              />
+            </div>
           </div>
         </GoogleOAuthProvider>
-      ) : (
-        <button type="button" className="w-full rounded-lg border border-line py-2.5 text-sm" onClick={() => setError('Google ще не налаштовано на сервері.')}>
-          Продовжити через Google
-        </button>
-      )}
-      <button type="button" className="flex w-full items-center justify-center gap-2 rounded-lg border border-line py-2.5 text-sm" onClick={() => setError('Вхід через Apple недоступний: немає Apple Developer Program.')}>
+      ) : google}
+      <ProviderButton icon={<img src="/hopely/apple.svg" alt="" width={20} height={20} />} onClick={() => setError('Вхід через Apple поки недоступний — скористайтеся Google або поштою.')}>
         Продовжити через Apple
-      </button>
-      {error && <p className="text-sm text-brand-700">{error}</p>}
-    </div>
+      </ProviderButton>
+      {onEmail ? (
+        <ProviderButton icon={<Icon name="mail" size={20} className="text-text" />} onClick={onEmail}>
+          Увійти через електронну пошту
+        </ProviderButton>
+      ) : null}
+      {error ? <p className="t-caption text-primary-dark" role="alert">{error}</p> : null}
+    </>
   )
 }

@@ -1,15 +1,28 @@
-import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { api, ApiError } from '../api'
-import { Button, ErrorText } from '../components/Field'
-import { deliveryLabel, formatDate, formatMoney, orderStatusLabel, paymentLabel } from '../lib/format'
+import { useAuth } from '../auth/AuthContext'
+import { Button, ButtonLink, ErrorText } from '../components/Field'
+import { Icon } from '../components/Icon'
+import type { IconName } from '../components/Icon'
+import { OrderTracker, Pill } from '../components/Kit'
+import { ProductVisual } from '../components/ProductCard'
+import { goodsLabel } from '../lib/catalog'
+import { deliveryLabel, formatMoney, orderNumber, orderStatusLabel, orderStep, paymentLabel } from '../lib/format'
 import type { Order, PaymentStart } from '../types'
+import { ProcessingModal } from './CheckoutPage'
 
+// «17 · Замовлення успішно оформлено» — також сторінка деталей замовлення.
 export function OrderPage() {
   const { id } = useParams()
+  const { user } = useAuth()
+  const location = useLocation()
+  const placed = Boolean((location.state as { placed?: boolean } | null)?.placed)
+  const liqpayForm = useRef<HTMLFormElement>(null)
   const [order, setOrder] = useState<Order | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [paying, setPaying] = useState(false)
   const [payMessage, setPayMessage] = useState('')
   const [liqpay, setLiqpay] = useState<PaymentStart | null>(null)
 
@@ -19,13 +32,20 @@ export function OrderPage() {
       .catch((reason: unknown) => setError(reason instanceof ApiError ? reason.message : 'Замовлення не знайдено.'))
   }, [id])
 
+  useEffect(() => {
+    if (liqpay?.data && liqpay.signature)
+      liqpayForm.current?.submit()
+  }, [liqpay])
+
   if (error && !order)
-    return <ErrorText>{error}</ErrorText>
+    return <div className="mx-auto max-w-[1440px] px-4 py-12 lg:px-10"><ErrorText>{error}</ErrorText></div>
   if (!order)
-    return <p className="text-stone-600">Завантаження…</p>
+    return <div className="mx-auto max-w-[760px] px-4 pt-12"><span className="block h-[742px] rounded-2xl bg-skeleton" /></div>
 
   const current = order
   const canCancel = current.status === 'New' || current.status === 'AwaitingPayment'
+  const count = current.items.reduce((sum, item) => sum + item.quantity, 0)
+  const cancelled = current.status === 'Cancelled'
 
   async function cancel() {
     setBusy(true)
@@ -41,6 +61,7 @@ export function OrderPage() {
 
   async function pay() {
     setBusy(true)
+    setPaying(true)
     setError('')
     setPayMessage('')
     try {
@@ -54,53 +75,66 @@ export function OrderPage() {
       setError(reason instanceof ApiError ? reason.message : 'Не вдалося почати оплату.')
     } finally {
       setBusy(false)
+      setPaying(false)
     }
   }
 
+  const tiles: [IconName, string, string, string][] = [
+    ['truck', 'Доставка', `${deliveryLabel[current.deliveryMethod] ?? current.deliveryMethod}, ${current.deliveryAddress}`, current.city],
+    ['card', 'Оплата', paymentLabel[current.paymentMethod] === 'Карткою' ? 'Карткою онлайн' : paymentLabel[current.paymentMethod] ?? current.paymentMethod, current.status === 'AwaitingPayment' ? 'Очікує оплату' : current.paymentMethod === 'card' && !cancelled ? 'Оплачено' : orderStatusLabel[current.status] ?? current.status],
+    ['package', 'Сума', formatMoney(current.total), goodsLabel(count)],
+  ]
+
   return (
-    <section className="mx-auto max-w-3xl space-y-4">
-      <div className="rounded-2xl bg-white px-6 py-8 text-center shadow-[0_4px_16px_rgba(36,37,31,0.06)]">
-        <img src="/hopely/ornament.svg" alt="" className="mx-auto h-14 w-full max-w-md object-cover" />
-        <h1 className="mt-4 text-3xl font-bold">Дякуємо! Замовлення оформлено</h1>
-        <p className="mt-2 text-sm text-brand-700">Замовлення № {order.id}</p>
-        <p className="mt-2 text-sm text-muted">Деталі надіслані на пошту. Статус: {orderStatusLabel[order.status] ?? order.status}.</p>
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Link to="/catalog" className="rounded-lg border border-brand-700 px-5 py-2.5 text-sm font-semibold text-brand-700">Продовжити покупки</Link>
-          <Link to="/orders" className="rounded-lg bg-brand-700 px-5 py-2.5 text-sm font-semibold text-white">Відстежити замовлення</Link>
+    <section className="mx-auto flex max-w-[1440px] flex-col items-center px-4 pb-14 pt-12 lg:px-10">
+      <div className="flex w-[760px] max-w-full flex-col items-center gap-5 rounded-2xl bg-surface p-6 text-center sm:p-12">
+        <div className="ornament-light w-full rounded-xl" aria-hidden />
+        <span className={`grid h-24 w-24 place-items-center rounded-full ${cancelled ? 'bg-bg-muted text-text-muted' : 'bg-success-soft text-success'}`}>
+          <Icon name={cancelled ? 'close' : 'check'} size={48} />
+        </span>
+        <h1 className="t-h1 text-text">{cancelled ? 'Замовлення скасовано' : placed ? 'Дякуємо! Замовлення оформлено' : `Замовлення № ${orderNumber(current.id)}`}</h1>
+        <Pill>Замовлення № {orderNumber(current.id)}</Pill>
+        <p className="t-body-l text-text-muted">
+          {cancelled
+            ? 'Якщо оплата вже пройшла, кошти повернуться на картку протягом кількох днів.'
+            : `Ми надіслали SMS та лист із деталями${user?.email ? ` на ${user.email}` : ''}. Повідомимо, щойно посилка буде у відділенні.`}
+        </p>
+        <div className="grid w-full gap-4 text-left sm:grid-cols-3">
+          {tiles.map(([icon, label, first, second]) => (
+            <div key={label} className="flex flex-col gap-1.5 rounded-xl bg-bg-muted p-4">
+              <span className="flex items-center gap-2 t-caption-semibold text-text-muted"><Icon name={icon} size={18} className="text-primary" />{label}</span>
+              <span className="t-body-m-semibold text-text">{first}<br />{second}</span>
+            </div>
+          ))}
         </div>
+        {!cancelled ? <div className="w-full"><OrderTracker current={orderStep(current.status)} done={current.status === 'Completed'} /></div> : null}
+        {!placed ? <ul className="flex w-full flex-col gap-3 text-left">
+          {current.items.map((item) => (
+            <li key={`${item.productId}-${item.productName}`} className="flex items-center gap-3">
+              <ProductVisual name={item.productName} imageUrl={null} icon={28} className="h-14 w-14 shrink-0 rounded-xl" />
+              <Link to={`/products/${item.productId}`} className="min-w-0 flex-1 t-body-m text-text hover:text-primary">{item.productName}</Link>
+              <span className="t-caption-semibold text-text-muted">{item.quantity} × {formatMoney(item.unitPrice)}</span>
+            </li>
+          ))}
+        </ul> : null}
+        {!placed && current.comment ? <p className="w-full text-left t-caption text-text-muted">Коментар: {current.comment}</p> : null}
+        <ErrorText>{error}</ErrorText>
+        {payMessage ? <p className="t-body-m text-text-muted">{payMessage}</p> : null}
+        <div className="grid w-full gap-3 sm:grid-cols-2">
+          <ButtonLink to="/catalog" variant="secondary">Продовжити покупки</ButtonLink>
+          {current.status === 'AwaitingPayment'
+            ? <Button className="self-start" disabled={busy} onClick={() => void pay()}>Оплатити карткою</Button>
+            : <ButtonLink to="/orders" className="self-start">Відстежити замовлення</ButtonLink>}
+        </div>
+        {canCancel && !placed ? <Button variant="soft" disabled={busy} onClick={() => void cancel()}>Скасувати замовлення</Button> : null}
       </div>
-      <h2 className="text-xl font-semibold">Замовлення №{order.id}</h2>
-      <p className="text-stone-600">{formatDate(order.createdAt)} · {orderStatusLabel[order.status] ?? order.status}</p>
-      <div className="rounded-xl border border-stone-200 bg-white p-4 text-sm">
-        <p>{order.recipientName}, {order.phone}</p>
-        <p>{order.city}, {deliveryLabel[order.deliveryMethod] ?? order.deliveryMethod}: {order.deliveryAddress}</p>
-        <p>Оплата: {paymentLabel[order.paymentMethod] ?? order.paymentMethod}</p>
-        {order.comment ? <p>Коментар: {order.comment}</p> : null}
-      </div>
-      <ul className="space-y-2">
-        {order.items.map((item) => (
-          <li key={`${item.productId}-${item.productName}`} className="flex justify-between gap-3 rounded-xl border border-stone-200 bg-white p-4">
-            <span>{item.productName} × {item.quantity}</span>
-            <span className="font-medium">{formatMoney(item.lineTotal)}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="text-xl font-semibold">Разом {formatMoney(order.total)}</p>
-      {current.status === 'AwaitingPayment' ? (
-        <Button type="button" disabled={busy} onClick={() => void pay()}>Оплатити карткою</Button>
-      ) : null}
+      {paying ? <ProcessingModal /> : null}
       {liqpay?.data && liqpay.signature ? (
-        <form action="https://www.liqpay.ua/api/3/checkout" method="POST">
+        <form ref={liqpayForm} action="https://www.liqpay.ua/api/3/checkout" method="POST" className="hidden">
           <input type="hidden" name="data" value={liqpay.data} />
           <input type="hidden" name="signature" value={liqpay.signature} />
-          <Button type="submit">Перейти до LiqPay</Button>
         </form>
       ) : null}
-      {payMessage ? <p className="text-sm text-stone-600">{payMessage}</p> : null}
-      {canCancel ? (
-        <Button type="button" disabled={busy} onClick={() => void cancel()}>Скасувати замовлення</Button>
-      ) : null}
-      <ErrorText>{error}</ErrorText>
     </section>
   )
 }

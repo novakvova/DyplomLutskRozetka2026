@@ -36,27 +36,27 @@ export function AdminOrdersPage() {
   }
 
   if (loading)
-    return <p className="text-stone-600">Завантаження…</p>
+    return <p className="text-text-muted">Завантаження…</p>
 
   return (
     <div className="space-y-3">
       <ErrorText>{error}</ErrorText>
-      {orders.length === 0 ? <p className="text-stone-600">Замовлень ще немає.</p> : null}
+      {orders.length === 0 ? <p className="text-text-muted">Замовлень ще немає.</p> : null}
       <ul className="space-y-3">
         {orders.map((order) => (
-          <li key={order.id} className="rounded-xl border border-stone-200 bg-white p-4">
+          <li key={order.id} className="rounded-xl border border-border bg-surface p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="font-medium">№{order.id} · {order.userEmail}</p>
-                <p className="text-sm text-stone-600">{formatDate(order.createdAt)} · {order.recipientName}, {order.phone}</p>
-                <p className="text-sm text-stone-600">{order.city}, {deliveryLabel[order.deliveryMethod] ?? order.deliveryMethod}: {order.deliveryAddress}</p>
-                <p className="text-sm text-stone-600">{paymentLabel[order.paymentMethod] ?? order.paymentMethod}</p>
-                {order.comment ? <p className="text-sm text-stone-600">Коментар: {order.comment}</p> : null}
+                <p className="text-sm text-text-muted">{formatDate(order.createdAt)} · {order.recipientName}, {order.phone}</p>
+                <p className="text-sm text-text-muted">{order.city}, {deliveryLabel[order.deliveryMethod] ?? order.deliveryMethod}: {order.deliveryAddress}</p>
+                <p className="text-sm text-text-muted">{paymentLabel[order.paymentMethod] ?? order.paymentMethod}</p>
+                {order.comment ? <p className="text-sm text-text-muted">Коментар: {order.comment}</p> : null}
               </div>
-              <label className="text-sm text-stone-700">
+              <label className="text-sm text-text-muted">
                 Статус
                 <select
-                  className="mt-1 block rounded-lg border border-stone-300 bg-white px-3 py-2"
+                  className="mt-1 block rounded-lg border border-border bg-surface px-3 py-2"
                   value={order.status}
                   disabled={pendingId === order.id || order.status === 'Cancelled'}
                   onChange={(event) => void changeStatus(order, event.target.value as OrderStatus)}

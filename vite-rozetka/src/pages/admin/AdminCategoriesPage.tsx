@@ -54,19 +54,19 @@ export function AdminCategoriesPage() {
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
-      <ul className="divide-y divide-stone-100 rounded-xl border border-stone-200 bg-white">
+      <ul className="divide-y divide-border rounded-xl border border-border bg-surface">
         {categories.map((category) => (
           <li key={category.id} className="flex items-center justify-between gap-3 px-4 py-3">
             <span>{category.name}</span>
             <span>
-              <button type="button" className="px-2 text-sm text-brand-800 hover:underline" onClick={() => { setEditingId(category.id); setName(category.name) }}>Змінити</button>
+              <button type="button" className="px-2 text-sm text-primary hover:underline" onClick={() => { setEditingId(category.id); setName(category.name) }}>Змінити</button>
               <button type="button" className="px-2 text-sm text-red-700 hover:underline" onClick={() => void remove(category)}>Видалити</button>
             </span>
           </li>
         ))}
-        {categories.length === 0 ? <li className="px-4 py-3 text-stone-600">Категорій ще немає.</li> : null}
+        {categories.length === 0 ? <li className="px-4 py-3 text-text-muted">Категорій ще немає.</li> : null}
       </ul>
-      <form className="space-y-3 rounded-xl border border-stone-200 bg-white p-4" onSubmit={(event) => void save(event)}>
+      <form className="space-y-3 rounded-xl border border-border bg-surface p-4" onSubmit={(event) => void save(event)}>
         <h2 className="text-lg font-semibold">{editingId === null ? 'Нова категорія' : 'Змінити категорію'}</h2>
         <Field label="Назва" name="name" required value={name} onChange={(event) => setName(event.target.value)} />
         <Button type="submit" disabled={busy}>{editingId === null ? 'Додати' : 'Зберегти'}</Button>
