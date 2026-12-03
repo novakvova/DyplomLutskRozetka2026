@@ -1,47 +1,119 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../auth/AuthContext'
-import type { Cart, Category } from '../types'
+import { categoriesFor, categoryHref, sectionMenu, sections, goodsLabel } from '../lib/catalog'
+import type { Cart, Category, Product } from '../types'
+import { Footer } from './Footer'
+import { Icon } from './Icon'
+import type { IconName } from './Icon'
 import { Logo } from './Logo'
 import { Splash } from './Splash'
 
-function IconLabel({
-  to,
-  label,
-  children,
-  badge,
-}: {
-  to: string
-  label: string
-  children: ReactNode
-  badge?: number
-}) {
+function HeaderAction({ to, label, icon, badge }: { to: string, label: string, icon: IconName, badge?: number }) {
   return (
-    <NavLink to={to} className="relative flex min-w-14 flex-col items-center gap-0.5 text-[11px] text-ink hover:text-brand-700">
-      <span className="relative">
-        {children}
-        {badge && badge > 0 ? (
-          <span className="absolute -right-2 -top-2 grid h-4 min-w-4 place-items-center rounded-full bg-brand-700 px-1 text-[10px] font-semibold text-white">
+    <NavLink to={to} className="group flex flex-col items-center gap-0.5">
+      <span className="relative text-text group-hover:text-primary">
+        <Icon name={icon} size={24} />
+        {badge !== undefined ? (
+          <span className="absolute -top-[7px] left-[13px] flex h-[18px] min-w-[18px] items-center justify-center rounded-[9px] bg-primary px-[5px] py-px t-caption-semibold text-on-primary">
             {badge}
           </span>
         ) : null}
       </span>
-      {label}
+      <span className="t-caption text-text-muted group-hover:text-primary">{label}</span>
     </NavLink>
   )
 }
 
-export function Layout() {
-  const { user, loading } = useAuth()
+function CatalogMenu({ categories, onClose }: { categories: Category[], onClose: () => void }) {
+  const [active, setActive] = useState<string>('Ноутбуки та комп’ютери')
+  const [products, setProducts] = useState<Product[]>([])
+  const menu = sectionMenu(active)
+
+  useEffect(() => {
+    api<Product[]>('/api/products').then(setProducts).catch(() => setProducts([]))
+  }, [])
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape')
+        onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  const ids = categoriesFor(active, categories).map((category) => category.id)
+  const count = products.filter((product) => ids.includes(product.categoryId)).length
+
+  return (
+    <>
+      <button type="button" aria-label="Закрити каталог" className="fixed inset-x-0 bottom-0 top-[83px] z-30 cursor-default bg-overlay/45" onClick={onClose} />
+      <div className="absolute inset-x-0 top-[calc(100%+12px)] z-40 mx-auto max-w-[1440px] px-4 lg:px-10">
+        <div className="flex h-[610px] overflow-hidden rounded-2xl bg-surface">
+          <ul className="flex w-[320px] shrink-0 flex-col gap-0.5 overflow-y-auto bg-bg-muted p-3">
+            {sections.map((label) => {
+              const current = label === active
+              return (
+                <li key={label}>
+                  <Link
+                    to={categoryHref(label, categories)}
+                    className={`flex h-10 items-center gap-2 rounded-lg px-3 py-2.5 ${current ? 'bg-surface t-body-m-semibold text-primary' : 't-body-m-medium text-text hover:bg-surface/60'}`}
+                    onMouseEnter={() => setActive(label)}
+                    onFocus={() => setActive(label)}
+                    onClick={onClose}
+                  >
+                    <span className="flex-1 truncate">{label}</span>
+                    <Icon name="chevron-right" size={16} className={current ? 'text-primary' : 'text-text-muted'} />
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+          <div className="flex min-w-0 flex-1 flex-col gap-6 p-8">
+            <p className="flex items-center gap-2">
+              <Link to={categoryHref(active, categories)} className="t-h2 text-text hover:text-primary" onClick={onClose}>{active}</Link>
+              {count > 0 ? <span className="t-body-m text-text-muted">· {goodsLabel(count)}</span> : null}
+            </p>
+            {menu.groups.length > 0 ? (
+              <div className="flex flex-wrap gap-8">
+                {menu.groups.map((group) => (
+                  <div key={group.title} className="flex w-[280px] flex-col gap-2.5">
+                    <Link to={`/catalog?q=${encodeURIComponent(group.title)}`} className="t-body-l-medium text-text hover:text-primary" onClick={onClose}>{group.title}</Link>
+                    {group.links.map((link) => (
+                      <Link key={link} to={`/catalog?q=${encodeURIComponent(link)}`} className="t-body-m text-text-muted hover:text-primary" onClick={onClose}>{link}</Link>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <Link to={categoryHref(active, categories)} className="t-body-m text-text-muted hover:text-primary" onClick={onClose}>Переглянути всі товари розділу</Link>
+            )}
+            <div className="flex items-center gap-4 rounded-xl bg-primary-soft px-5 py-4">
+              <Icon name={menu.promo.icon} size={32} className="text-primary" />
+              <div className="flex flex-col gap-0.5">
+                <p className="t-body-m-semibold text-text">{menu.promo.title}</p>
+                <p className="t-caption text-text-muted">{menu.promo.text}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </>
+  )
+}
+
+function SiteHeader({ cartCount }: { cartCount: number }) {
+  const { user } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [params] = useSearchParams()
-  const [cartCount, setCartCount] = useState(0)
   const [categories, setCategories] = useState<Category[]>([])
   const [menuOpen, setMenuOpen] = useState(false)
   const [query, setQuery] = useState(params.get('q') ?? '')
+  const closeMenu = useCallback(() => setMenuOpen(false), [])
 
   useEffect(() => {
     setQuery(params.get('q') ?? '')
@@ -52,152 +124,114 @@ export function Layout() {
     api<Category[]>('/api/categories').then(setCategories).catch(() => setCategories([]))
   }, [])
 
-  useEffect(() => {
-    if (!user) {
-      setCartCount(0)
-      return
-    }
-    let cancelled = false
-    api<Cart>('/api/cart')
-      .then((cart) => {
-        if (!cancelled)
-          setCartCount(cart.items.reduce((sum, item) => sum + item.quantity, 0))
-      })
-      .catch(() => {
-        if (!cancelled)
-          setCartCount(0)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [user, location.pathname])
-
   function onSearch(event: FormEvent) {
     event.preventDefault()
     const next = new URLSearchParams()
     if (query.trim())
       next.set('q', query.trim())
-    navigate(`/catalog?${next.toString()}`)
+    navigate(`/catalog${next.size ? `?${next}` : ''}`)
   }
 
-  const accountTo = user ? '/profile' : '/login'
+  return (
+    <header className="relative z-40 bg-surface">
+      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-5 px-4 py-4 lg:flex-nowrap lg:px-10">
+        <Logo />
+        <button
+          type="button"
+          className={`inline-flex h-12 items-center gap-2 rounded-lg px-5 py-3 t-button text-on-primary ${menuOpen ? 'bg-black' : 'bg-primary hover:bg-primary-dark'}`}
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          <Icon name={menuOpen ? 'close' : 'grid'} size={20} />
+          Каталог
+        </button>
+        <form className="order-last flex w-full min-w-0 items-center gap-5 lg:order-none lg:w-auto lg:flex-1" onSubmit={onSearch} role="search">
+          <label className="flex h-[50px] min-w-0 flex-1 items-center gap-3 rounded-lg border border-primary/30 bg-cream px-4 py-3 focus-within:border-primary">
+            <Icon name="search" size={20} className="shrink-0 text-primary" />
+            <input
+              className="h-6 w-full min-w-0 bg-transparent t-body-l text-text outline-none placeholder:text-text-muted"
+              placeholder="Я шукаю…"
+              aria-label="Пошук товарів"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </label>
+          <button type="submit" className="inline-flex h-12 shrink-0 items-center justify-center rounded-lg bg-primary px-6 py-3 t-button text-on-primary hover:bg-primary-dark">
+            Знайти
+          </button>
+        </form>
+        <nav className="ml-auto flex items-center gap-6 px-3 lg:ml-0">
+          <HeaderAction to={user ? '/orders' : '/login'} label={user ? user.firstName || 'Кабінет' : 'Увійти'} icon="user" />
+          <HeaderAction to={user ? '/favorites' : '/login'} label="Обране" icon="heart" />
+          <HeaderAction to={user ? '/cart' : '/login'} label="Кошик" icon="cart" badge={cartCount} />
+        </nav>
+      </div>
+      {user?.role === 'Admin' ? (
+        <div className="border-t border-border">
+          <div className="mx-auto flex max-w-[1440px] px-4 py-2 t-body-m lg:px-10">
+            <Link to="/admin" className="text-text-muted hover:text-primary">Адмінка</Link>
+          </div>
+        </div>
+      ) : null}
+      {menuOpen ? <CatalogMenu categories={categories} onClose={closeMenu} /> : null}
+    </header>
+  )
+}
+
+function CheckoutHeader() {
+  return (
+    <header className="bg-surface">
+      <div className="mx-auto flex max-w-[1440px] items-center justify-between px-4 py-4 lg:px-10">
+        <Logo />
+        <a href="tel:0800123456" className="flex items-center gap-2 t-body-m-semibold text-text hover:text-primary">
+          <Icon name="phone" size={18} className="text-primary" />
+          0 800 123 456 · безкоштовно
+        </a>
+      </div>
+    </header>
+  )
+}
+
+export function Page({ children, className = '' }: { children: ReactNode, className?: string }) {
+  return <div className={`mx-auto w-full max-w-[1440px] px-4 lg:px-10 ${className}`}>{children}</div>
+}
+
+export function Layout() {
+  const { user, loading } = useAuth()
+  const location = useLocation()
+  const [cartCount, setCartCount] = useState(0)
+
+  const loadCart = useCallback(() => {
+    if (!user) {
+      setCartCount(0)
+      return
+    }
+    api<Cart>('/api/cart')
+      .then((cart) => setCartCount(cart.items.reduce((sum, item) => sum + item.quantity, 0)))
+      .catch(() => setCartCount(0))
+  }, [user])
+
+  useEffect(() => {
+    loadCart()
+  }, [loadCart, location.pathname])
+
+  useEffect(() => {
+    window.addEventListener('hopely:cart', loadCart)
+    return () => window.removeEventListener('hopely:cart', loadCart)
+  }, [loadCart])
 
   if (loading)
     return <Splash />
 
+  const checkout = location.pathname === '/checkout'
+
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="border-b border-line bg-[#fffdf9]">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-5 px-4 py-4 lg:px-10">
-          <Logo />
-          <div className="relative">
-            <button
-              type="button"
-              className="inline-flex items-center gap-2 rounded-lg bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800"
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen((open) => !open)}
-            >
-              <img src="/hopely/icon-grid.svg" alt="" className="h-4 w-4 brightness-0 invert" />
-              Каталог
-            </button>
-            {menuOpen ? (
-              <div className="absolute left-0 z-20 mt-2 w-56 rounded-xl border border-stone-200 bg-white p-2 shadow-lg">
-                <Link to="/catalog" className="block rounded-lg px-3 py-2 text-sm hover:bg-brand-50" onClick={() => setMenuOpen(false)}>
-                  Усі товари
-                </Link>
-                {categories.map((category) => (
-                  <Link
-                    key={category.id}
-                    to={`/catalog?category=${category.id}`}
-                    className="block rounded-lg px-3 py-2 text-sm hover:bg-brand-50"
-                    onClick={() => setMenuOpen(false)}
-                  >
-                    {category.name}
-                  </Link>
-                ))}
-              </div>
-            ) : null}
-          </div>
-          <form className="flex min-w-[220px] flex-1 items-center gap-2" onSubmit={onSearch}>
-            <div className="flex h-11 w-full items-center gap-2 rounded-lg border border-brand-700 bg-white px-3">
-              <img src="/hopely/icon-search.svg" alt="" className="h-4 w-4" />
-              <input
-                className="h-full w-full bg-transparent text-sm outline-none"
-                placeholder="Я шукаю..."
-                aria-label="Пошук товарів"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </div>
-            <button type="submit" className="h-11 shrink-0 rounded-lg bg-brand-700 px-5 text-sm font-semibold text-white hover:bg-brand-800">
-              Знайти
-            </button>
-          </form>
-          <nav className="ml-auto flex items-center gap-4">
-            <IconLabel to={accountTo} label={user ? user.firstName : 'Увійти'}>
-              <img src="/hopely/icon-user.svg" alt="" className="h-5 w-5" />
-            </IconLabel>
-            <IconLabel to={user ? '/favorites' : '/login'} label="Обране">
-              <img src="/hopely/icon-heart.svg" alt="" className="h-5 w-5" />
-            </IconLabel>
-            <IconLabel to={user ? '/cart' : '/login'} label="Кошик" badge={cartCount}>
-              <img src="/hopely/icon-cart.svg" alt="" className="h-5 w-5" />
-            </IconLabel>
-          </nav>
-        </div>
-        {!loading && user?.role === 'Admin' ? (
-          <div className="border-t border-line">
-            <div className="mx-auto flex max-w-[1440px] px-4 py-2 text-sm lg:px-10">
-              <Link to="/admin" className="hover:text-brand-700">Адмінка</Link>
-            </div>
-          </div>
-        ) : null}
-      </header>
-      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 lg:px-10">
+    <div className="flex min-h-screen flex-col bg-cream">
+      {checkout ? <CheckoutHeader /> : <SiteHeader cartCount={cartCount} />}
+      <main className="flex-1">
         <Outlet />
       </main>
-      <footer className="bg-ink text-sm text-[#d9cfc3]">
-        <div className="h-[75px] bg-[url('/hopely/ornament.svg')] bg-repeat-x" aria-hidden />
-        <div className="mx-auto grid max-w-[1440px] gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-4 lg:px-10">
-          <div>
-            <Logo light />
-            <p className="mt-4 max-w-xs">Інтернет-магазин техніки та товарів для дому. Швидка доставка по всій Україні.</p>
-          </div>
-          <div>
-            <p className="font-semibold text-white">Покупцям</p>
-            <ul className="mt-3 space-y-2">
-              <li><Link className="hover:text-white" to="/catalog">Доставка та оплата</Link></li>
-              <li><Link className="hover:text-white" to="/orders">Повернення товару</Link></li>
-              <li><Link className="hover:text-white" to="/catalog">Гарантія</Link></li>
-              <li><Link className="hover:text-white" to="/catalog">Питання та відповіді</Link></li>
-            </ul>
-          </div>
-          <div>
-            <p className="font-semibold text-white">Компанія</p>
-            <ul className="mt-3 space-y-2">
-              <li><Link className="hover:text-white" to="/">Про Hopely</Link></li>
-              <li><a className="hover:text-white" href="mailto:support@hopely.ua">Контакти</a></li>
-              <li><Link className="hover:text-white" to="/register">Вакансії</Link></li>
-              <li><Link className="hover:text-white" to="/register">Умови використання</Link></li>
-            </ul>
-          </div>
-          <div>
-            <p className="font-semibold text-white">Контакти</p>
-            <ul className="mt-3 space-y-2">
-              <li>0 800 123 456</li>
-              <li><a className="hover:text-white" href="mailto:support@hopely.ua">support@hopely.ua</a></li>
-              <li>Щодня 8:00–21:00</li>
-              <li>Київ, вул. Хрещатик, 1</li>
-            </ul>
-          </div>
-        </div>
-        <div className="border-t border-white/10">
-          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs lg:px-10">
-            <p>© 2026 Hopely. Навчальний студентський проєкт</p>
-            <p>Visa · Mastercard · Apple Pay · Google Pay</p>
-          </div>
-        </div>
-      </footer>
+      <Footer />
     </div>
   )
 }

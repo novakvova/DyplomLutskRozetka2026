@@ -1,62 +1,69 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { api, ApiError } from '../api'
 import { AccountMenu } from '../components/AccountMenu'
-import { ErrorText } from '../components/Field'
-import { formatMoney } from '../lib/format'
-import type { Favorite } from '../types'
+import { ButtonLink, ErrorText } from '../components/Field'
+import { Breadcrumbs } from '../components/Kit'
+import { ProductCard } from '../components/ProductCard'
+import { goodsLabel } from '../lib/catalog'
+import type { Favorite, Product } from '../types'
 
 export function FavoritesPage() {
   const [items, setItems] = useState<Favorite[]>([])
+  const [products, setProducts] = useState<Product[]>([])
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
 
-  function load() {
-    api<Favorite[]>('/api/favorites')
-      .then(setItems)
+  useEffect(() => {
+    Promise.all([api<Favorite[]>('/api/favorites'), api<Product[]>('/api/products')])
+      .then(([favorites, all]) => {
+        setItems(favorites)
+        setProducts(all)
+      })
       .catch((reason: unknown) => setError(reason instanceof ApiError ? reason.message : 'Не вдалося відкрити обране.'))
       .finally(() => setLoading(false))
-  }
-
-  useEffect(() => {
-    load()
   }, [])
 
-  async function remove(productId: number) {
-    setError('')
-    try {
-      await api(`/api/favorites/${productId}`, { method: 'DELETE' })
-      setItems((current) => current.filter((item) => item.productId !== productId))
-    } catch (reason) {
-      setError(reason instanceof ApiError ? reason.message : 'Не вдалося прибрати товар.')
-    }
-  }
-
-  if (loading)
-    return <p className="text-stone-600">Завантаження…</p>
+  const shown = items.map((item) => products.find((product) => product.id === item.productId) ?? {
+    id: item.productId,
+    name: item.name,
+    shortDescription: item.shortDescription,
+    price: item.price,
+    oldPrice: null,
+    stock: item.stock,
+    averageRating: null,
+    reviewCount: 0,
+    categoryId: 0,
+    categoryName: '',
+    imageUrl: item.imageUrl,
+    characteristics: [],
+  })
 
   return (
-    <section className="grid items-start gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
-      <AccountMenu active="favorites" />
-      <div className="space-y-4">
-      <h1 className="text-3xl font-bold">Обране</h1>
-      <ErrorText>{error}</ErrorText>
-      {items.length === 0 ? <p className="text-stone-600">В обраному ще нічого немає.</p> : null}
-      <ul className="space-y-3">
-        {items.map((item) => (
-          <li key={item.productId} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white p-4 shadow-sm">
-            <div className="flex items-center gap-3">
-              {item.imageUrl ? <img src={item.imageUrl} alt="" className="h-14 w-14 rounded-lg bg-cream object-contain" /> : null}
-              <div>
-              <Link className="font-medium hover:text-brand-700" to={`/products/${item.productId}`}>{item.name}</Link>
-              <p className="text-sm text-stone-600">{item.shortDescription}</p>
-              <p className="mt-1 font-bold text-brand-700">{formatMoney(item.price)}</p>
-              </div>
+    <section className="mx-auto flex max-w-[1440px] flex-col gap-6 px-4 pb-14 pt-5 lg:px-10">
+      <Breadcrumbs items={[{ label: 'Особистий кабінет', to: '/profile' }, { label: 'Обране' }]} />
+      <div className="flex flex-col gap-6 lg:flex-row">
+        <AccountMenu active="favorites" />
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
+          <div className="flex items-baseline gap-3">
+            <h1 className="t-h1 text-text">Обране</h1>
+            {items.length > 0 ? <p className="t-body-m text-text-muted">{goodsLabel(items.length)}</p> : null}
+          </div>
+          <ErrorText>{error}</ErrorText>
+          {loading ? <span className="h-[389px] rounded-2xl bg-skeleton" /> : null}
+          {!loading && items.length === 0 ? (
+            <div className="flex flex-col items-start gap-4 rounded-2xl bg-surface p-6">
+              <p className="t-body-l text-text-muted">В обраному ще нічого немає. Натисніть ♡ на картці товару, щоб зберегти його тут.</p>
+              <ButtonLink to="/catalog">Перейти до каталогу</ButtonLink>
             </div>
-            <button type="button" className="text-sm text-red-700" onClick={() => void remove(item.productId)}>Прибрати</button>
-          </li>
-        ))}
-      </ul>
+          ) : null}
+          <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+            {shown.map((product) => (
+              <li key={product.id}>
+                <ProductCard product={product} loved onLoved={(next) => { if (!next) setItems((list) => list.filter((item) => item.productId !== product.id)) }} />
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
     </section>
   )

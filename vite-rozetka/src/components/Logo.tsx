@@ -1,21 +1,23 @@
 import { Link } from 'react-router-dom'
 
-export function CartGlyph({ className = 'h-5 w-5' }: { className?: string }) {
+// Логотип із hopely.fig (253 × 57). Розмір задається шириною: 177 (шапка, футер), 202 (вхід), 380 (заставка).
+export function LogoImage({ light = false, width = 177 }: { light?: boolean, width?: number }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
-      <path d="M6 6h15l-1.5 9h-12L5 3H2" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="9" cy="20" r="1.4" fill="currentColor" stroke="none" />
-      <circle cx="18" cy="20" r="1.4" fill="currentColor" stroke="none" />
-    </svg>
+    <img
+      src={light ? '/hopely/logo-white.svg' : '/hopely/logo.svg'}
+      alt="Hopely"
+      width={width}
+      height={Math.round(width * 57.3 / 253.2 * 10) / 10}
+      className="block shrink-0"
+      style={{ width, height: 'auto' }}
+    />
   )
 }
 
-export function Logo({ light = false, to = '/' }: { light?: boolean, to?: string }) {
-  const tone = light ? 'brightness-0 invert' : ''
+export function Logo({ light = false, to = '/', width = 177 }: { light?: boolean, to?: string, width?: number }) {
   return (
-    <Link to={to} className="inline-flex items-center gap-2" aria-label="Hopely">
-      <img src="/hopely/logo-mark.svg" alt="" className={`h-8 w-auto ${tone}`} />
-      <img src="/hopely/logo-word.svg" alt="" className={`h-6 w-auto ${tone}`} />
+    <Link to={to} className="inline-flex shrink-0" aria-label="Hopely — на головну">
+      <LogoImage light={light} width={width} />
     </Link>
   )
 }

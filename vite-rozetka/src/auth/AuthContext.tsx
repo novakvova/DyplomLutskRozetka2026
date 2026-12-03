@@ -18,6 +18,7 @@ type AuthContextValue = {
   login: (email: string, password: string) => Promise<void>
   register: (input: RegisterInput) => Promise<void>
   loginWithGoogle: (idToken: string) => Promise<void>
+  acceptSession: (result: AuthResponse) => void
   logout: () => Promise<void>
   refreshUser: () => Promise<void>
 }
@@ -80,6 +81,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     storeSession(result, setUser)
   }, [])
 
+  const acceptSession = useCallback((result: AuthResponse) => storeSession(result, setUser), [])
+
   const logout = useCallback(async () => {
     try {
       await api('/api/auth/logout', { method: 'POST' })
@@ -90,8 +93,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo(
-    () => ({ user, loading, login, register, loginWithGoogle, logout, refreshUser }),
-    [user, loading, login, register, loginWithGoogle, logout, refreshUser],
+    () => ({ user, loading, login, register, loginWithGoogle, acceptSession, logout, refreshUser }),
+    [user, loading, login, register, loginWithGoogle, acceptSession, logout, refreshUser],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

@@ -36,9 +36,9 @@ export function ResetPasswordPage() {
   }
 
   return (
-    <AuthPanel title="Новий пароль" alternateTo="/login" alternateLabel="До входу">
-      {!token ? <p className="mb-3 text-sm text-red-700">У посиланні немає токена відновлення.</p> : null}
-      <form className="space-y-3" onSubmit={(event) => void onSubmit(event)}>
+    <AuthPanel title="Новий пароль" closeTo="/login">
+      {!token ? <p className="t-body-m text-primary-dark">У посиланні немає токена відновлення.</p> : null}
+      <form className="flex flex-col gap-5" onSubmit={(event) => void onSubmit(event)}>
         <Field label="Новий пароль" name="password" type="password" autoComplete="new-password" required value={password} onChange={(event) => setPassword(event.target.value)} />
         <Field label="Повторіть пароль" name="confirm" type="password" autoComplete="new-password" required value={confirm} onChange={(event) => setConfirm(event.target.value)} />
         <ErrorText>{error}</ErrorText>

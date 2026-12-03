@@ -1,133 +1,189 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, ApiError } from '../api'
-import { ProductCard } from '../components/ProductCard'
-import { ErrorText } from '../components/Field'
+import { Button, ButtonLink, ErrorText } from '../components/Field'
+import { Icon } from '../components/Icon'
+import { Breadcrumbs } from '../components/Kit'
+import { ProductRow, ProductVisual } from '../components/ProductCard'
+import { cartChanged } from '../lib/cart'
+import { goodsLabel } from '../lib/catalog'
 import { formatMoney } from '../lib/format'
-import type { Cart, Product } from '../types'
+import type { Cart, CartLine, Favorite, Product } from '../types'
+import { Quantity } from './ProductPage'
+
+function productCode(id: number) {
+  return String(412557900 + id).replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3')
+}
+
+export function cartTotals(cart: Cart | null) {
+  const items = cart?.items ?? []
+  const discount = items.reduce((sum, item) => sum + (item.oldPrice && item.oldPrice > item.unitPrice ? (item.oldPrice - item.unitPrice) * item.quantity : 0), 0)
+  const count = items.reduce((sum, item) => sum + item.quantity, 0)
+  const total = cart?.total ?? 0
+  return { items, count, discount, goods: total + discount, total, freeDelivery: total >= 1500 }
+}
+
+function Line({ item, loved, onQuantity, onLove }: { item: CartLine, loved: boolean, onQuantity: (next: number) => void, onLove: () => void }) {
+  return (
+    <li className="flex flex-wrap items-center gap-5 sm:flex-nowrap">
+      <Link to={`/products/${item.productId}`} className="shrink-0">
+        <ProductVisual name={item.name} imageUrl={item.imageUrl} icon={56} className="h-[120px] w-[120px] rounded-xl" />
+      </Link>
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <Link to={`/products/${item.productId}`} className="line-clamp-2 t-body-l-medium text-text hover:text-primary">{item.name}</Link>
+        <p className="t-caption text-text-muted">Код: {productCode(item.productId)}</p>
+        <p className={`t-caption-semibold ${item.stock > 0 ? 'text-success' : 'text-text-muted'}`}>{item.stock > 0 ? 'Є в наявності' : 'Немає в наявності'}</p>
+        <div className="flex gap-5 py-1.5">
+          <button type="button" className={`flex items-center gap-1.5 t-body-m hover:text-primary ${loved ? 'text-primary' : 'text-text-muted'}`} onClick={onLove}>
+            <Icon name="heart" size={16} fill={loved ? 'currentColor' : 'none'} />{loved ? 'В обраному' : 'В обране'}
+          </button>
+          <button type="button" className="flex items-center gap-1.5 t-body-m text-text-muted hover:text-primary" onClick={() => onQuantity(0)}>
+            <Icon name="trash" size={16} />Видалити
+          </button>
+        </div>
+      </div>
+      <Quantity value={item.quantity} max={Math.min(20, item.stock)} onChange={onQuantity} />
+      <div className="flex w-[140px] shrink-0 flex-col items-end">
+        {item.oldPrice && item.oldPrice > item.unitPrice ? <p className="t-body-m text-text-muted line-through">{formatMoney(item.oldPrice * item.quantity)}</p> : null}
+        <p className="t-price-m text-primary">{formatMoney(item.lineTotal)}</p>
+      </div>
+    </li>
+  )
+}
 
 export function CartPage() {
   const [cart, setCart] = useState<Cart | null>(null)
   const [also, setAlso] = useState<Product[]>([])
+  const [loved, setLoved] = useState<number[]>([])
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [code, setCode] = useState('')
   const [codeNote, setCodeNote] = useState('')
 
-  function load() {
-    setLoading(true)
+  useEffect(() => {
     api<Cart>('/api/cart')
       .then(setCart)
       .catch((reason: unknown) => setError(reason instanceof ApiError ? reason.message : 'Не вдалося відкрити кошик.'))
       .finally(() => setLoading(false))
-  }
-
-  useEffect(() => {
-    load()
-    api<Product[]>('/api/products').then((items) => setAlso(items.slice(0, 5))).catch(() => setAlso([]))
+    api<Product[]>('/api/products').then(setAlso).catch(() => setAlso([]))
+    api<Favorite[]>('/api/favorites').then((items) => setLoved(items.map((item) => item.productId))).catch(() => setLoved([]))
   }, [])
 
   async function update(productId: number, quantity: number) {
     setError('')
     try {
-      setCart(await api<Cart>('/api/cart', {
-        method: 'PUT',
-        body: JSON.stringify({ productId, quantity }),
-      }))
+      setCart(await api<Cart>('/api/cart', { method: 'PUT', body: JSON.stringify({ productId, quantity }) }))
+      cartChanged()
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : 'Не вдалося оновити кошик.')
     }
   }
 
+  async function love(productId: number) {
+    const on = loved.includes(productId)
+    try {
+      if (on)
+        await api(`/api/favorites/${productId}`, { method: 'DELETE' })
+      else
+        await api('/api/favorites', { method: 'POST', body: JSON.stringify({ productId }) })
+      setLoved((ids) => on ? ids.filter((id) => id !== productId) : [...ids, productId])
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : 'Не вдалося оновити обране.')
+    }
+  }
+
   if (loading)
-    return <p className="text-muted">Завантаження…</p>
+    return <div className="mx-auto max-w-[1440px] px-4 pt-5 lg:px-10"><span className="block h-[495px] rounded-2xl bg-skeleton" /></div>
 
-  const items = cart?.items ?? []
-  const discount = items.reduce((sum, item) => sum + (item.oldPrice && item.oldPrice > item.unitPrice ? (item.oldPrice - item.unitPrice) * item.quantity : 0), 0)
-  const goods = (cart?.total ?? 0) + discount
+  const totals = cartTotals(cart)
+  const inCart = totals.items.map((item) => item.productId)
+  const suggestions = also.filter((product) => !inCart.includes(product.id))
 
-  if (items.length === 0) {
+  if (totals.items.length === 0) {
+    const popular = [...suggestions].sort((a, b) => b.reviewCount - a.reviewCount).slice(0, 5)
     return (
-      <section>
-        <div className="rounded-2xl bg-white px-6 py-10 text-center shadow-[0_4px_16px_rgba(36,37,31,0.06)]">
-          <img src="/hopely/ornament.svg" alt="" className="mx-auto h-16 w-full max-w-xl object-cover" />
-          <span className="mx-auto mt-6 grid h-20 w-20 place-items-center rounded-full bg-brand-50 text-3xl text-brand-700">🛒</span>
-          <h1 className="mt-4 text-3xl font-bold">Ваш кошик порожній</h1>
-          <p className="mt-2 text-muted">Додайте товари з каталогу — ми швидко доставимо їх по всій Україні.</p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <Link to="/catalog" className="rounded-lg bg-brand-700 px-5 py-2.5 text-sm font-semibold text-white">Перейти до каталогу</Link>
-            <Link to="/catalog" className="rounded-lg bg-brand-50 px-5 py-2.5 text-sm font-semibold text-brand-700">Переглянути акції</Link>
+      <section className="mx-auto flex max-w-[1440px] flex-col gap-8 px-4 pb-14 pt-5 lg:px-10">
+        <div className="flex flex-col items-center gap-4 rounded-2xl bg-surface p-6 text-center sm:p-14">
+          <div className="ornament-light w-full rounded-xl" aria-hidden />
+          <span className="grid h-32 w-32 place-items-center rounded-full bg-primary-soft text-primary"><Icon name="cart" size={60} /></span>
+          <h1 className="t-h1 text-text">Ваш кошик порожній</h1>
+          <p className="t-body-l text-text-muted">Додайте товари з каталогу — ми швидко доставимо їх по всій Україні.</p>
+          <div className="flex flex-wrap justify-center gap-3 py-2">
+            <ButtonLink to="/catalog">Перейти до каталогу</ButtonLink>
+            <ButtonLink to="/catalog?deals=1" variant="soft">Переглянути акції</ButtonLink>
           </div>
+          <ErrorText>{error}</ErrorText>
         </div>
-        <h2 className="mt-8 text-2xl font-bold">Популярні товари</h2>
-        <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          {also.map((product) => <li key={product.id}><ProductCard product={product} /></li>)}
-        </ul>
+        {popular.length > 0 ? (
+          <>
+            <h2 className="t-h2 text-text">Популярні товари</h2>
+            <ProductRow products={popular} columns={5} />
+          </>
+        ) : null}
       </section>
     )
   }
 
   return (
-    <section>
-      <p className="text-sm text-muted"><Link to="/" className="hover:text-brand-700">Головна</Link> · Кошик</p>
-      <h1 className="mt-2 text-3xl font-bold">Кошик <span className="text-base font-normal text-muted">{items.length} {items.length === 1 ? 'товар' : 'товари'}</span></h1>
+    <section className="mx-auto flex max-w-[1440px] flex-col gap-6 px-4 pb-14 pt-5 lg:px-10">
+      <Breadcrumbs items={[{ label: 'Кошик' }]} />
+      <div className="flex items-baseline gap-3">
+        <h1 className="t-h1 text-text">Кошик</h1>
+        <p className="t-body-m text-text-muted">{goodsLabel(totals.count)}</p>
+      </div>
       <ErrorText>{error}</ErrorText>
-      <div className="mt-4 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="space-y-4">
-          <ul className="space-y-3 rounded-2xl bg-white p-4 shadow-[0_4px_16px_rgba(36,37,31,0.06)]">
-            {items.map((item) => (
-              <li key={item.productId} className="flex flex-wrap items-center gap-4 border-b border-line pb-4 last:border-b-0 last:pb-0">
-                <Link to={`/products/${item.productId}`} className="grid h-20 w-20 shrink-0 place-items-center rounded-lg bg-cream">
-                  <img src={item.imageUrl || '/hopely/laptop.svg'} alt="" className={`h-full w-full ${item.imageUrl?.endsWith('.svg') ? 'object-contain p-2' : 'object-cover'}`} />
-                </Link>
-                <div className="min-w-[180px] flex-1">
-                  <Link to={`/products/${item.productId}`} className="font-medium hover:text-brand-700">{item.name}</Link>
-                  <p className="mt-1 text-sm text-ok">Є в наявності</p>
-                  <button type="button" className="mt-2 text-sm text-muted hover:text-brand-700" onClick={() => void update(item.productId, 0)}>Видалити</button>
-                </div>
-                <div className="flex items-center rounded-lg border border-line">
-                  <button type="button" className="px-3 py-1" onClick={() => void update(item.productId, Math.max(0, item.quantity - 1))}>−</button>
-                  <span className="w-6 text-center text-sm">{item.quantity}</span>
-                  <button type="button" className="px-3 py-1" onClick={() => void update(item.productId, Math.min(item.stock, item.quantity + 1))}>+</button>
-                </div>
-                <div className="text-right">
-                  {item.oldPrice ? <p className="text-sm text-muted line-through">{formatMoney(item.oldPrice * item.quantity)}</p> : null}
-                  <p className="text-lg font-bold text-brand-700">{formatMoney(item.lineTotal)}</p>
-                </div>
-              </li>
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
+          <ul className="flex flex-col gap-5 rounded-2xl bg-surface p-6">
+            {totals.items.map((item, index) => (
+              <div key={item.productId} className="contents">
+                {index > 0 ? <li className="h-px bg-border" aria-hidden /> : null}
+                <Line item={item} loved={loved.includes(item.productId)} onQuantity={(next) => void update(item.productId, next)} onLove={() => void love(item.productId)} />
+              </div>
             ))}
           </ul>
           <form
-            className="rounded-2xl bg-white p-4 shadow-[0_4px_16px_rgba(36,37,31,0.06)]"
+            className="flex flex-col gap-3 rounded-2xl bg-surface p-5"
             onSubmit={(event) => {
               event.preventDefault()
-              setCodeNote(code.trim() ? 'Промокод не діє на це замовлення.' : 'Введіть промокод.')
+              setCodeNote(code.trim() ? 'Такого промокоду немає або він не діє на ці товари.' : 'Введіть промокод.')
             }}
           >
-            <p className="font-semibold">Маєте промокод?</p>
-            <div className="mt-3 flex gap-2">
-              <input className="h-11 flex-1 rounded-lg border border-line px-3" placeholder="Введіть промокод" value={code} onChange={(event) => setCode(event.target.value)} />
-              <button type="submit" className="rounded-lg bg-brand-50 px-4 text-sm font-semibold text-brand-700">Застосувати</button>
+            <p className="t-body-l-medium text-text">Маєте промокод?</p>
+            <div className="flex items-end gap-3">
+              <label className="flex min-w-0 flex-1 flex-col gap-1.5">
+                <span className="t-caption-semibold text-text-muted">Промокод</span>
+                <input className="h-12 w-full rounded-lg border border-border bg-surface px-4 t-body-l text-text outline-none placeholder:text-text-muted focus:border-primary" placeholder="Введіть промокод" value={code} onChange={(event) => setCode(event.target.value)} />
+              </label>
+              <Button type="submit" variant="soft">Застосувати</Button>
             </div>
-            {codeNote ? <p className="mt-2 text-sm text-muted">{codeNote}</p> : null}
+            {codeNote ? <p className="t-caption text-text-muted">{codeNote}</p> : null}
           </form>
         </div>
-        <aside className="rounded-2xl bg-white p-5 shadow-[0_4px_16px_rgba(36,37,31,0.06)]">
-          <h2 className="text-lg font-bold">Разом</h2>
-          <dl className="mt-4 space-y-2 text-sm">
-            <div className="flex justify-between"><dt>Товари на суму</dt><dd>{formatMoney(goods)}</dd></div>
-            {discount > 0 ? <div className="flex justify-between text-ok"><dt>Знижка</dt><dd>−{formatMoney(discount)}</dd></div> : null}
-            <div className="flex justify-between text-ok"><dt>Доставка</dt><dd>{(cart?.total ?? 0) >= 1500 ? 'Безкоштовно' : 'за тарифом'}</dd></div>
-          </dl>
-          <p className="mt-4 flex items-end justify-between"><span>До сплати</span><span className="text-2xl font-bold">{formatMoney(cart?.total ?? 0)}</span></p>
-          <Link to="/checkout" className="mt-4 block rounded-lg bg-brand-700 py-3 text-center text-sm font-semibold text-white">Оформити замовлення</Link>
-          <p className="mt-3 text-xs text-muted">Натискаючи «Оформити замовлення», ви погоджуєтесь з умовами використання Hopely.</p>
+        <aside className="flex flex-col gap-3.5 rounded-2xl bg-surface p-7 lg:w-[420px] lg:shrink-0">
+          <h2 className="t-h2 text-text">Разом</h2>
+          <p className="flex justify-between t-body-m text-text-muted">{goodsLabel(totals.count)} на суму <span className="t-body-m-semibold text-text">{formatMoney(totals.goods)}</span></p>
+          {totals.discount > 0 ? <p className="flex justify-between t-body-m text-text-muted">Знижка <span className="t-body-m-semibold text-success">−{formatMoney(totals.discount)}</span></p> : null}
+          <p className="flex justify-between t-body-m text-text-muted">Доставка <span className={`t-body-m-semibold ${totals.freeDelivery ? 'text-success' : 'text-text'}`}>{totals.freeDelivery ? 'Безкоштовно' : 'За тарифом перевізника'}</span></p>
+          <div className="h-px bg-border" aria-hidden />
+          <p className="flex items-center justify-between t-body-l-medium text-text-muted">До сплати <span className="t-price-l text-text">{formatMoney(totals.total)}</span></p>
+          <ButtonLink to="/checkout" className="w-full">Оформити замовлення</ButtonLink>
+          <div className="flex items-center gap-3 rounded-xl bg-primary-soft px-4 py-3.5">
+            <Icon name="card" size={22} className="shrink-0 text-primary" />
+            <span className="flex flex-col gap-0.5">
+              <span className="t-body-m-semibold text-text">Оплата частинами</span>
+              <span className="t-caption text-text-muted">від {formatMoney(Math.round(totals.total / 24))}/міс. на 24 місяці</span>
+            </span>
+          </div>
+          <p className="t-caption text-text-muted">Натискаючи «Оформити замовлення», ви погоджуєтесь з умовами використання Hopely.</p>
         </aside>
       </div>
-      <h2 className="mt-10 text-2xl font-bold">Вам також може сподобатись</h2>
-      <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        {also.map((product) => <li key={product.id}><ProductCard product={product} /></li>)}
-      </ul>
+      {suggestions.length > 0 ? (
+        <>
+          <h2 className="mt-0 t-h2 text-text">Вам також може сподобатися</h2>
+          <ProductRow products={suggestions.slice(0, 5)} columns={5} />
+        </>
+      ) : null}
     </section>
   )
 }

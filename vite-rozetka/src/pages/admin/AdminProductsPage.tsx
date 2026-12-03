@@ -147,10 +147,10 @@ export function AdminProductsPage() {
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
-      <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
-        {loading ? <p className="p-4 text-stone-600">Завантаження…</p> : null}
+      <div className="overflow-x-auto rounded-xl border border-border bg-surface">
+        {loading ? <p className="p-4 text-text-muted">Завантаження…</p> : null}
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-stone-200 text-stone-500">
+          <thead className="border-b border-border text-text-muted">
             <tr>
               <th className="px-3 py-2 font-medium">Товар</th>
               <th className="px-3 py-2 font-medium">Ціна</th>
@@ -160,15 +160,15 @@ export function AdminProductsPage() {
           </thead>
           <tbody>
             {products.map((product) => (
-              <tr key={product.id} className="border-b border-stone-100">
+              <tr key={product.id} className="border-b border-border">
                 <td className="px-3 py-2">
                   <p className="font-medium">{product.name}</p>
-                  <p className="text-stone-500">{product.categoryName}</p>
+                  <p className="text-text-muted">{product.categoryName}</p>
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap">{formatMoney(product.price)}</td>
                 <td className="px-3 py-2">{product.stock}</td>
                 <td className="px-3 py-2 text-right whitespace-nowrap">
-                  <button type="button" className="px-2 text-brand-800 hover:underline" onClick={() => void edit(product)}>Змінити</button>
+                  <button type="button" className="px-2 text-primary hover:underline" onClick={() => void edit(product)}>Змінити</button>
                   <button type="button" className="px-2 text-red-700 hover:underline" onClick={() => void remove(product)}>Видалити</button>
                 </td>
               </tr>
@@ -176,12 +176,12 @@ export function AdminProductsPage() {
           </tbody>
         </table>
       </div>
-      <form className="space-y-3 rounded-xl border border-stone-200 bg-white p-4" onSubmit={(event) => void save(event)}>
+      <form className="space-y-3 rounded-xl border border-border bg-surface p-4" onSubmit={(event) => void save(event)}>
         <h2 className="text-lg font-semibold">{draft.id === null ? 'Новий товар' : `Товар №${draft.id}`}</h2>
         <Field label="Назва" name="name" required value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
-        <label className="block text-sm font-medium text-stone-700">
+        <label className="block text-sm font-medium text-text-muted">
           Категорія
-          <select className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2" value={draft.categoryId} onChange={(event) => setDraft({ ...draft, categoryId: event.target.value })}>
+          <select className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2" value={draft.categoryId} onChange={(event) => setDraft({ ...draft, categoryId: event.target.value })}>
             {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
           </select>
         </label>
@@ -191,7 +191,7 @@ export function AdminProductsPage() {
         <Field label="Ціна, грн" name="price" inputMode="decimal" required value={draft.price} onChange={(event) => setDraft({ ...draft, price: event.target.value })} />
         <Field label="На складі" name="stock" inputMode="numeric" required value={draft.stock} onChange={(event) => setDraft({ ...draft, stock: event.target.value })} />
         <TextArea label="Фото, по одному посиланню в рядку" name="imageUrls" rows={3} value={draft.imageUrls} onChange={(event) => setDraft({ ...draft, imageUrls: event.target.value })} />
-        <label className="block text-sm text-stone-700">
+        <label className="block text-sm text-text-muted">
           Завантажити фото
           <input
             className="mt-1 block w-full text-sm"
@@ -206,29 +206,29 @@ export function AdminProductsPage() {
           />
         </label>
         <div className="space-y-2">
-          <p className="text-sm font-medium text-stone-700">Характеристики</p>
+          <p className="text-sm font-medium text-text-muted">Характеристики</p>
           {draft.characteristics.map((item, index) => (
             <div key={index} className="grid grid-cols-2 gap-2">
-              <input className="rounded-lg border border-stone-300 px-3 py-2 text-sm" placeholder="Назва" value={item.name} onChange={(event) => {
+              <input className="rounded-lg border border-border px-3 py-2 text-sm" placeholder="Назва" value={item.name} onChange={(event) => {
                 const characteristics = draft.characteristics.slice()
                 characteristics[index] = { ...item, name: event.target.value }
                 setDraft({ ...draft, characteristics })
               }} />
-              <input className="rounded-lg border border-stone-300 px-3 py-2 text-sm" placeholder="Значення" value={item.value} onChange={(event) => {
+              <input className="rounded-lg border border-border px-3 py-2 text-sm" placeholder="Значення" value={item.value} onChange={(event) => {
                 const characteristics = draft.characteristics.slice()
                 characteristics[index] = { ...item, value: event.target.value }
                 setDraft({ ...draft, characteristics })
               }} />
             </div>
           ))}
-          <button type="button" className="text-sm text-brand-800 hover:underline" onClick={() => setDraft({ ...draft, characteristics: [...draft.characteristics, { name: '', value: '' }] })}>
+          <button type="button" className="text-sm text-primary hover:underline" onClick={() => setDraft({ ...draft, characteristics: [...draft.characteristics, { name: '', value: '' }] })}>
             Ще характеристика
           </button>
         </div>
         <div className="flex gap-2">
           <Button type="submit" disabled={busy}>{draft.id === null ? 'Додати' : 'Зберегти'}</Button>
           {draft.id !== null ? (
-            <button type="button" className="rounded-lg px-3 text-sm text-stone-700 hover:bg-stone-100" onClick={() => setDraft({ ...emptyDraft, categoryId: draft.categoryId })}>Скасувати</button>
+            <button type="button" className="rounded-lg px-3 text-sm text-text-muted hover:bg-cream" onClick={() => setDraft({ ...emptyDraft, categoryId: draft.categoryId })}>Скасувати</button>
           ) : null}
         </div>
         <ErrorText>{error}</ErrorText>

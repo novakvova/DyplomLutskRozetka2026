@@ -1,18 +1,21 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ApiError } from '../api'
 import { useAuth } from '../auth/AuthContext'
 import { AuthPanel } from '../components/AuthPanel'
-import { Button, ErrorText, Field } from '../components/Field'
-import { SocialSignIn } from '../components/SocialSignIn'
+import { Button, Checkbox, ErrorText, Field } from '../components/Field'
 import { HomePage } from './HomePage'
 
+// «06 · Реєстрація — дані користувача». Поле пароля додано, бо API реєструє за поштою й паролем.
 export function RegisterPage() {
-  const { register, loginWithGoogle } = useAuth()
+  const { register } = useAuth()
   const navigate = useNavigate()
-  const [form, setForm] = useState({ email: '', password: '', confirm: '', firstName: '', lastName: '', phone: '' })
-  const [consent, setConsent] = useState(false)
+  const location = useLocation()
+  const state = location.state as { from?: string, phone?: string } | null
+  const from = state?.from ?? '/'
+  const [form, setForm] = useState({ email: '', password: '', firstName: '', lastName: '', phone: state?.phone ?? '' })
+  const [consent, setConsent] = useState(true)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -22,10 +25,6 @@ export function RegisterPage() {
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
-    if (form.password !== form.confirm) {
-      setError('Паролі не збігаються.')
-      return
-    }
     setBusy(true)
     setError('')
     try {
@@ -34,9 +33,9 @@ export function RegisterPage() {
         password: form.password,
         firstName: form.firstName,
         lastName: form.lastName,
-        phone: form.phone || undefined,
+        phone: form.phone.replace(/\s/g, '') || undefined,
       })
-      navigate('/')
+      navigate(from, { replace: true })
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : 'Не вдалося зареєструватися.')
     } finally {
@@ -46,34 +45,25 @@ export function RegisterPage() {
 
   return (
     <>
-    <div className="pointer-events-none" aria-hidden><HomePage /></div>
-    <AuthPanel title="Реєстрація" alternateTo="/login" alternateLabel="Увійти" overlay>
-      <SocialSignIn
-        onGoogle={(idToken) => void loginWithGoogle(idToken).then(() => navigate('/')).catch((reason: unknown) => setError(reason instanceof ApiError ? reason.message : 'Не вдалося увійти через Google.'))}
-      />
-      <div className="my-4 flex items-center gap-3 text-xs uppercase tracking-wide text-stone-400">
-        <span className="h-px flex-1 bg-stone-200" />
-        або електронною поштою
-        <span className="h-px flex-1 bg-stone-200" />
-      </div>
-      <p className="mb-3 text-sm text-muted">Ви вперше в Hopely — заповніть кілька полів, щоб завершити реєстрацію.</p>
-      <form className="space-y-3" onSubmit={(event) => void onSubmit(event)}>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Ім’я" name="firstName" required value={form.firstName} onChange={(event) => update('firstName', event.target.value)} />
-          <Field label="Прізвище" name="lastName" required value={form.lastName} onChange={(event) => update('lastName', event.target.value)} />
-        </div>
-        <Field label="Електронна пошта" name="email" type="email" autoComplete="email" required value={form.email} onChange={(event) => update('email', event.target.value)} />
-        <Field label="Номер телефону" name="phone" autoComplete="tel" placeholder="+380" value={form.phone} onChange={(event) => update('phone', event.target.value)} />
-        <Field label="Пароль" name="password" type="password" autoComplete="new-password" required value={form.password} onChange={(event) => update('password', event.target.value)} />
-        <Field label="Повторіть пароль" name="confirm" type="password" autoComplete="new-password" required value={form.confirm} onChange={(event) => update('confirm', event.target.value)} />
-        <label className="flex items-start gap-2 text-sm text-stone-700">
-          <input type="checkbox" className="mt-1 accent-brand-700" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
-          Хочу отримувати персональні знижки та новини
-        </label>
-        <ErrorText>{error}</ErrorText>
-        <Button type="submit" className="w-full" disabled={busy}>Зареєструватись</Button>
-      </form>
-    </AuthPanel>
+      <div className="pointer-events-none" aria-hidden><HomePage /></div>
+      <AuthPanel title="Реєстрація" closeTo={from}>
+        <form className="flex flex-col gap-5" onSubmit={(event) => void onSubmit(event)}>
+          <p className="t-body-m text-text-muted">Ви вперше в Hopely — заповніть кілька полів, щоб завершити реєстрацію.</p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Імʼя" name="firstName" autoComplete="given-name" required placeholder="Ваше імʼя" value={form.firstName} onChange={(event) => update('firstName', event.target.value)} />
+            <Field label="Прізвище" name="lastName" autoComplete="family-name" required placeholder="Введіть прізвище" value={form.lastName} onChange={(event) => update('lastName', event.target.value)} />
+          </div>
+          <Field label="Електронна пошта" name="email" type="email" autoComplete="email" required placeholder="example@gmail.com" value={form.email} onChange={(event) => update('email', event.target.value)} />
+          <Field label="Номер телефону" name="phone" type="tel" autoComplete="tel" placeholder="+380 67 123 45 67" value={form.phone} onChange={(event) => update('phone', event.target.value)} />
+          <Field label="Пароль" name="password" type="password" autoComplete="new-password" required minLength={8} placeholder="Щонайменше 8 символів" value={form.password} onChange={(event) => update('password', event.target.value)} />
+          <Checkbox checked={consent} onChange={setConsent}>
+            <span className="t-body-m text-text">Хочу отримувати персональні знижки та новини</span>
+          </Checkbox>
+          <ErrorText>{error}</ErrorText>
+          <Button type="submit" className="w-full" disabled={busy}>Зареєструватися</Button>
+          <p className="text-center t-body-m text-text-muted">Вже маєте акаунт? <Link to="/login" state={{ from }} replace className="t-body-m-semibold text-primary">Увійти</Link></p>
+        </form>
+      </AuthPanel>
     </>
   )
 }

@@ -2,28 +2,42 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../auth/AuthContext'
+import { discountOf, hasPhoto, productIcon, reviewsLabel } from '../lib/catalog'
 import { formatMoney } from '../lib/format'
 import type { Product } from '../types'
+import { Icon } from './Icon'
+import { cartChanged } from '../lib/cart'
 
-function Stars({ value }: { value: number | null }) {
-  const score = value === null ? 0 : Math.round(value)
+export function Stars({ value = 5, size = 14, gap = 2 }: { value?: number | null, size?: number, gap?: number }) {
+  const score = value === null || value === undefined ? 5 : Math.round(value)
   return (
-    <span className="inline-flex" aria-hidden>
+    <span className="inline-flex shrink-0" style={{ gap }} aria-label={`Оцінка ${value ?? 5} з 5`}>
       {[1, 2, 3, 4, 5].map((step) => (
-        <img key={step} src="/hopely/icon-star.svg" alt="" className={`h-3.5 w-3.5 ${step <= score ? '' : 'opacity-25'}`} />
+        <Icon key={step} name="star" size={size} className={step <= score ? 'text-warning' : 'text-border'} />
       ))}
     </span>
   )
 }
 
+// Фото товару або іконка-замінник, як у «Product card» з hopely.fig.
+export function ProductVisual({ name, imageUrl, categoryName, icon = 72, className = '' }: { name: string, imageUrl: string | null, categoryName?: string, icon?: number, className?: string }) {
+  return (
+    <span className={`flex items-center justify-center overflow-hidden bg-cream ${className}`}>
+      {hasPhoto(imageUrl)
+        ? <img src={imageUrl!} alt="" className="h-full w-full object-contain mix-blend-multiply" loading="lazy" />
+        : <Icon name={productIcon(name, categoryName)} size={icon} className="text-primary-dark" />}
+    </span>
+  )
+}
+
+// Компонент «Product card» (244 × 389): відступи 16, проміжок 8, радіус 12, фон surface.
 export function ProductCard({ product, loved = false, onLoved }: { product: Product, loved?: boolean, onLoved?: (loved: boolean) => void }) {
   const { user } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [pending, setPending] = useState(false)
-  const discount = product.oldPrice && product.oldPrice > product.price
-    ? Math.round((1 - product.price / product.oldPrice) * 100)
-    : null
+  const [added, setAdded] = useState(false)
+  const discount = discountOf(product)
 
   function askLogin() {
     navigate('/login', { state: { from: `${location.pathname}${location.search}` } })
@@ -37,7 +51,8 @@ export function ProductCard({ product, loved = false, onLoved }: { product: Prod
     setPending(true)
     try {
       await api('/api/cart', { method: 'POST', body: JSON.stringify({ productId: product.id }) })
-      navigate('/cart')
+      setAdded(true)
+      cartChanged()
     } finally {
       setPending(false)
     }
@@ -56,31 +71,57 @@ export function ProductCard({ product, loved = false, onLoved }: { product: Prod
   }
 
   return (
-    <article className="relative flex h-full flex-col rounded-xl border border-line bg-white p-4 shadow-[0_4px_16px_rgba(36,37,31,0.08)]">
-      <Link to={`/products/${product.id}`} className="relative block h-[180px] overflow-hidden rounded-lg bg-cream">
-        {discount ? <span className="absolute left-2 top-2 rounded bg-brand-700 px-2 py-0.5 text-xs font-semibold text-white">−{discount}%</span> : null}
-        <img src={product.imageUrl || '/hopely/laptop.svg'} alt="" className="h-full w-full object-contain p-4" />
-      </Link>
-      <button type="button" className="absolute right-6 top-6 grid h-8 w-8 place-items-center rounded-full bg-white/90" aria-label={loved ? 'Прибрати з обраного' : 'В обране'} onClick={() => void toggleFavorite()}>
-        <img src="/hopely/icon-heart.svg" alt="" className={`h-4 w-4 ${loved ? '' : 'opacity-60'}`} />
-      </button>
-      <div className="mt-3 flex items-center gap-1 text-xs text-muted">
-        <Stars value={product.averageRating} />
-        <span>{product.reviewCount} відгуків</span>
+    <article className="flex h-full flex-col gap-2 rounded-xl bg-surface p-4">
+      <div className="relative">
+        <Link to={`/products/${product.id}`} aria-label={product.name}>
+          <ProductVisual name={product.name} imageUrl={product.imageUrl} categoryName={product.categoryName} className="h-[180px] w-full rounded-lg" />
+        </Link>
+        {discount ? <span className="absolute left-2 top-2 rounded-md bg-primary px-2 py-1 t-caption-semibold text-on-primary">−{discount}%</span> : null}
+        <button
+          type="button"
+          className="absolute right-2 top-2 text-primary"
+          aria-label={loved ? 'Прибрати з обраного' : 'Додати в обране'}
+          aria-pressed={loved}
+          onClick={() => void toggleFavorite()}
+        >
+          <Icon name="heart" size={24} fill={loved ? 'currentColor' : 'none'} />
+        </button>
       </div>
-      <Link to={`/products/${product.id}`} className="mt-1 line-clamp-2 min-h-10 text-sm leading-5 text-ink hover:text-brand-700">
+      <p className="flex items-center gap-0.5">
+        <Stars value={product.averageRating} />
+        <span className="whitespace-pre t-caption text-text-muted">{`  ${reviewsLabel(product.reviewCount)}`}</span>
+      </p>
+      <Link to={`/products/${product.id}`} className="line-clamp-2 min-h-10 t-body-m text-text hover:text-primary">
         {product.name}
       </Link>
-      <p className="mt-1 text-sm text-ok">{product.stock > 0 ? 'Є в наявності' : 'Немає в наявності'}</p>
-      <div className="mt-auto flex items-end justify-between gap-2 pt-3">
-        <div>
-          {product.oldPrice ? <p className="text-sm text-muted line-through">{formatMoney(product.oldPrice)}</p> : null}
-          <p className="text-xl font-bold leading-7 text-brand-700">{formatMoney(product.price)}</p>
-        </div>
-        <button type="button" aria-label="Додати в кошик" disabled={product.stock === 0 || pending} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-brand-700 disabled:opacity-40" onClick={() => void addToCart()}>
-          <img src="/hopely/icon-cart.svg" alt="" className="h-5 w-5 brightness-0 invert" />
+      <p className={`t-caption-semibold ${product.stock > 0 ? 'text-success' : 'text-text-muted'}`}>{product.stock > 0 ? 'Є в наявності' : 'Немає в наявності'}</p>
+      <span className="min-h-px flex-1" aria-hidden />
+      {product.oldPrice && product.oldPrice > product.price ? <p className="t-caption text-text-muted">{formatMoney(product.oldPrice)}</p> : null}
+      <div className="flex items-center justify-between">
+        <p className="t-price-m text-primary">{formatMoney(product.price)}</p>
+        <button
+          type="button"
+          aria-label={added ? 'Товар у кошику' : 'Додати в кошик'}
+          title={added ? 'Товар у кошику' : 'Додати в кошик'}
+          disabled={product.stock === 0 || pending}
+          className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg text-on-primary disabled:opacity-40 ${added ? 'bg-success' : 'bg-primary hover:bg-primary-dark'}`}
+          onClick={() => (added ? navigate('/cart') : void addToCart())}
+        >
+          <Icon name={added ? 'check' : 'cart'} size={20} />
         </button>
       </div>
     </article>
+  )
+}
+
+export function ProductRow({ products, columns, loved, onLoved }: { products: Product[], columns: 4 | 5, loved?: number[], onLoved?: (id: number, next: boolean) => void }) {
+  return (
+    <ul className={`grid gap-5 sm:grid-cols-2 ${columns === 5 ? 'lg:grid-cols-3 xl:grid-cols-5' : 'lg:grid-cols-4'}`}>
+      {products.map((product) => (
+        <li key={product.id}>
+          <ProductCard product={product} loved={loved?.includes(product.id)} onLoved={(next) => onLoved?.(product.id, next)} />
+        </li>
+      ))}
+    </ul>
   )
 }
